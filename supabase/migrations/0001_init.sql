@@ -1,4 +1,4 @@
--- 혜택모아 초기 스키마 (docs/design.md 4장)
+-- 유스핏 초기 스키마 (docs/design.md 4장)
 create extension if not exists pg_trgm;
 
 -- 1) 사용자 프로필: 값은 모두 직접 입력. 코드는 행안부 JA 코드를 그대로 저장한다.

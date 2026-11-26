@@ -23,7 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 
-# 혜택모아
+# 유스핏
 .env
 .netlify
 data/samples/

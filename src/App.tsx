@@ -20,7 +20,7 @@ export default function App() {
       <div className="min-h-screen bg-slate-50 text-slate-900">
         <header className="border-b bg-white">
           <nav className="mx-auto flex max-w-4xl flex-wrap items-center gap-4 px-4 py-3">
-            <span className="font-bold">혜택모아</span>
+            <span className="font-bold">유스핏</span>
             {NAV.map(([to, label]) => (
               <NavLink
                 key={to}

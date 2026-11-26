@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { missingFields } from './profileStatus'
+import { defaultYouthOnly, missingFields } from './profileStatus'
 import type { Profile } from './types'
 
 const full: Profile = {
@@ -24,5 +24,18 @@ describe('missingFields', () => {
   it('관심 분야를 하나도 안 골랐으면 미입력', () => {
     expect(missingFields({ ...full, interests: [] })).toEqual(['관심 분야'])
     expect(missingFields({ ...full, interests: null })).toEqual(['관심 분야'])
+  })
+})
+
+describe('defaultYouthOnly', () => {
+  const today = new Date('2026-11-26T12:00:00+09:00')
+  it('생년월일을 모르면 청년 기본', () => {
+    expect(defaultYouthOnly(null, today)).toBe(true)
+  })
+  it('만 19~39세면 청년 기본, 그 밖이면 기본 끔', () => {
+    expect(defaultYouthOnly('2001-04-15', today)).toBe(true) // 25세
+    expect(defaultYouthOnly('1987-11-27', today)).toBe(true) // 만 38세(생일 전)
+    expect(defaultYouthOnly('1980-01-01', today)).toBe(false) // 46세
+    expect(defaultYouthOnly('2010-01-01', today)).toBe(false) // 16세
   })
 })

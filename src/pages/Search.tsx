@@ -19,6 +19,7 @@ export default function Search() {
   const [q, setQ] = useState('')
   const [category, setCategory] = useState('')
   const [sido, setSido] = useState('')
+  const [youthOnly, setYouthOnly] = useState(true) // 기본값은 청년 정책
   const [rows, setRows] = useState<Row[]>([])
   const [count, setCount] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
@@ -33,6 +34,7 @@ export default function Search() {
         .eq('is_personal', true)
         .order('source_updated_at', { ascending: false })
         .limit(30)
+      if (youthOnly) query = query.eq('is_youth', true)
       if (q.trim()) query = query.ilike('title', `%${q.trim()}%`)
       if (category) query = query.eq('category', category)
       if (sido) query = query.or(`sido.is.null,sido.eq.${sido}`)
@@ -44,7 +46,7 @@ export default function Search() {
       setLoading(false)
     }, 250)
     return () => clearTimeout(t)
-  }, [q, category, sido])
+  }, [q, category, sido, youthOnly])
 
   return (
     <section className="space-y-4">
@@ -65,6 +67,10 @@ export default function Search() {
           {SIDO.map((s) => <option key={s}>{s}</option>)}
         </select>
       </div>
+      <label className="flex items-center gap-2 text-sm text-slate-600">
+        <input type="checkbox" checked={youthOnly} onChange={(e) => setYouthOnly(e.target.checked)} />
+        청년 정책만 보기 (기본)
+      </label>
       <p className="text-sm text-slate-500">{loading ? '불러오는 중…' : count != null ? `${count.toLocaleString()}건 (상위 30건 표시)` : ''}</p>
       <ul className="space-y-2">
         {rows.map((r) => (

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { signInWithGoogle, useSession } from '../lib/auth'
 import { countByStatus, evaluate, fetchCandidates, type Result } from '../lib/candidates'
 import { daysUntil } from '../lib/match'
-import { missingFields } from '../lib/profileStatus'
+import { defaultYouthOnly, missingFields } from '../lib/profileStatus'
 import { supabase } from '../lib/supabase'
 import { useProfile } from '../lib/useProfile'
 import { fetchBookmarkedPolicies, type BookmarkedPolicy } from './Bookmarks'
@@ -26,21 +26,27 @@ export default function Home() {
       .catch(() => setSoon([]))
   }, [session])
 
-  const counts = useMemo(() => (results ? countByStatus(results.filter((r) => !r.expired)) : null), [results])
+  // 맞춤 혜택 화면의 기본 보기(마감 제외, 청년 기본)와 같은 기준으로 센다
+  const counts = useMemo(() => {
+    if (!results) return null
+    const youthOnly = defaultYouthOnly(profile?.birth_date)
+    return countByStatus(results.filter((r) => !r.expired && (!youthOnly || r.policy.is_youth)))
+  }, [results, profile?.birth_date])
 
   if (session === undefined || profile === undefined) return <p>불러오는 중…</p>
 
   if (!session) {
     return (
       <section className="space-y-4">
-        <h1 className="text-2xl font-bold">내 조건에 맞는 혜택을 먼저 찾아 드려요</h1>
+        <h1 className="text-2xl font-bold">유스핏 — 청년이 받을 수 있는 혜택을 먼저 찾아 드려요</h1>
         <p className="text-slate-600">
-          생년월일·거주 지역·소득 구간 같은 조건을 입력하면, 전국 정부·지자체 혜택 중 받을 가능성이 있는 정책을 골라 보여 드려요.
+          생년월일·거주 지역·소득 구간 같은 조건을 입력하면, 전국 정부·지자체 혜택 중 내가 받을 가능성이 있는 정책을 골라 보여 드려요.
         </p>
         <div className="flex gap-3">
           <button className="rounded bg-blue-600 px-4 py-2 text-white" onClick={() => signInWithGoogle('/profile')}>Google로 시작하기</button>
-          <Link className="rounded border px-4 py-2" to="/policies">로그인 없이 정책 검색</Link>
+          <Link className="rounded border px-4 py-2" to="/policies">로그인 없이 청년 정책 검색</Link>
         </div>
+        <YouthHighlights />
       </section>
     )
   }
@@ -63,7 +69,7 @@ export default function Home() {
 
       {profile && missing.length > 0 && (
         <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">
-          아직 입력하지 않은 정보: <b>{missing.join(', ')}</b>. 채울수록 '확인 필요'가 줄어요.{' '}
+          아직 입력하지 않은 정보: <b>{missing.join(', ')}</b>. 입력할수록 더 많은 정책이 보여요.{' '}
           <Link className="underline" to="/profile">프로필 열기</Link>
         </div>
       )}
@@ -87,6 +93,42 @@ export default function Home() {
         )}
       </div>
     </section>
+  )
+}
+
+interface Highlight { id: string; title: string; category: string | null; sido: string | null; sigungu: string | null; apply_end: string | null }
+
+/** 로그인 전에도 보이는 최근 청년 정책 (마감 지난 것 제외). */
+function YouthHighlights() {
+  const [rows, setRows] = useState<Highlight[] | null>(null)
+  useEffect(() => {
+    const d = new Date()
+    const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    supabase
+      .from('policies')
+      .select('id,title,category,sido,sigungu,apply_end')
+      .eq('is_active', true).eq('is_personal', true).eq('is_youth', true)
+      .or(`apply_end.is.null,apply_end.gte.${today}`)
+      .order('source_updated_at', { ascending: false })
+      .limit(8)
+      .then(({ data }) => setRows((data as Highlight[]) ?? []))
+  }, [])
+  if (!rows?.length) return null
+  return (
+    <div className="pt-2">
+      <h2 className="mb-2 font-semibold">최근 올라온 청년 정책</h2>
+      <ul className="space-y-2">
+        {rows.map((r) => (
+          <li key={r.id} className="rounded border bg-white p-3">
+            <Link to={`/policies/${encodeURIComponent(r.id)}`} className="font-semibold text-blue-700">{r.title}</Link>
+            <p className="text-xs text-slate-500">
+              {r.category} · {r.sido ? `${r.sido}${r.sigungu ? ' ' + r.sigungu : ''}` : '전국'}{r.apply_end && ` · 마감 ${r.apply_end}`}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <Link className="mt-2 inline-block text-sm underline" to="/policies">청년 정책 더 보기</Link>
+    </div>
   )
 }
 

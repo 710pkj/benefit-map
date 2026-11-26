@@ -1,4 +1,4 @@
-# 혜택모아 (Benefit Map)
+# 유스핏 (Youthfit)
 
 내 조건(연령·지역·소득 구간·가구 특성)을 입력하면 받을 가능성이 있는 정부·지자체 혜택을 찾아 주는 웹서비스.
 설계: [docs/design.md](docs/design.md)

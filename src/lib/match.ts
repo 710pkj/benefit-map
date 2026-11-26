@@ -3,8 +3,10 @@
 import { GROUPS } from './conditions.ts'
 import type { PolicyLite, Profile } from './types.ts'
 
-export type CheckResult = 'ok' | 'fail' | 'unknown'
-export type Status = 'likely' | 'check' | 'no'
+/** ok 맞음 · fail 맞지 않음 · missing 내가 입력하지 않아 모름 · unknown 입력으로는 풀 수 없어 원문 확인 필요 */
+export type CheckResult = 'ok' | 'fail' | 'missing' | 'unknown'
+/** likely 가능성 높음 · check 원문 확인 필요 · missing 미입력 정보가 필요해 목록에서 숨김 · no 해당 없음 */
+export type Status = 'likely' | 'check' | 'missing' | 'no'
 
 export interface Check {
   label: string
@@ -29,17 +31,17 @@ export function ageOn(birthDate: string, today: Date): number {
 function checkRegion(p: Profile, pol: PolicyLite): Check | null {
   if (!pol.sido) return null // 전국
   const where = pol.sigungu ? `${pol.sido} ${pol.sigungu}` : pol.sido
-  if (!p.sido) return { label: '지역', result: 'unknown', detail: `${where} 대상 · 거주 지역 미입력` }
+  if (!p.sido) return { label: '지역', result: 'missing', detail: `${where} 대상 · 거주 지역 미입력` }
   if (p.sido !== pol.sido) return { label: '지역', result: 'fail', detail: `${where} 대상` }
   if (!pol.sigungu) return { label: '지역', result: 'ok', detail: `${where} 대상` }
-  if (!p.sigungu) return { label: '지역', result: 'unknown', detail: `${where} 대상 · 시군구 미입력` }
+  if (!p.sigungu) return { label: '지역', result: 'missing', detail: `${where} 대상 · 시군구 미입력` }
   return { label: '지역', result: p.sigungu === pol.sigungu ? 'ok' : 'fail', detail: `${where} 대상` }
 }
 
 function checkAge(p: Profile, pol: PolicyLite, today: Date): Check | null {
   if (pol.min_age == null && pol.max_age == null) return null
   const range = `만 ${pol.min_age ?? 0}~${pol.max_age != null ? pol.max_age + '세' : ''}`
-  if (!p.birth_date) return { label: '연령', result: 'unknown', detail: `${range} · 생년월일 미입력` }
+  if (!p.birth_date) return { label: '연령', result: 'missing', detail: `${range} · 생년월일 미입력` }
   const age = ageOn(p.birth_date, today)
   const ok = (pol.min_age == null || age >= pol.min_age) && (pol.max_age == null || age <= pol.max_age)
   return { label: '연령', result: ok ? 'ok' : 'fail', detail: `${range} · 현재 만 ${age}세` }
@@ -57,7 +59,7 @@ function checkGroups(p: Profile, pol: PolicyLite): Check[] {
     const target = flagged.map((c) => g.codes[c]).join(', ')
     const raw = p[g.field]
     if (raw == null) {
-      checks.push({ label: g.label, result: 'unknown', detail: `${target} 대상 · 미입력` })
+      checks.push({ label: g.label, result: 'missing', detail: `${target} 대상 · 미입력` })
       continue
     }
     const mine = Array.isArray(raw) ? raw : [raw]
@@ -106,12 +108,18 @@ export function judge(p: Profile, pol: PolicyLite, today: Date = new Date()): Ju
 
   const status: Status = checks.some((c) => c.result === 'fail')
     ? 'no'
-    : checks.some((c) => c.result === 'unknown')
-      ? 'check'
-      : 'likely'
+    : checks.some((c) => c.result === 'missing')
+      ? 'missing'
+      : checks.some((c) => c.result === 'unknown')
+        ? 'check'
+        : 'likely'
 
   let score = checks.filter((c) => c.result === 'ok').length
   if (pol.category && p.interests?.includes(pol.category)) score += 3
+  if (pol.is_youth && p.birth_date) {
+    const age = ageOn(p.birth_date, today)
+    if (age >= 19 && age <= 39) score += 2 // 청년 나이대에는 청년 정책을 먼저
+  }
   if (pol.sigungu) score += 2
   else if (pol.sido) score += 1
   if (pol.apply_end) {
@@ -121,7 +129,7 @@ export function judge(p: Profile, pol: PolicyLite, today: Date = new Date()): Ju
   return { status, checks, score }
 }
 
-const STATUS_ORDER: Record<Status, number> = { likely: 0, check: 1, no: 2 }
+const STATUS_ORDER: Record<Status, number> = { likely: 0, check: 1, missing: 2, no: 3 }
 
 export function sortResults<T extends Judgement>(items: T[]): T[] {
   return [...items].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.score - a.score)

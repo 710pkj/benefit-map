@@ -27,6 +27,7 @@ const policy = (p: Partial<PolicyLite> = {}): PolicyLite => ({
   max_age: null,
   cond: ['JA0101', 'JA0102'],
   text_flags: [],
+  is_youth: false,
   ...p,
 })
 
@@ -54,16 +55,16 @@ describe('judge', () => {
     expect(result(r, '연령')).toBe('fail')
   })
 
-  it('생년월일이 없으면 연령은 확인 필요', () => {
+  it('생년월일이 없으면 연령은 미입력', () => {
     const r = judge(profile({ birth_date: null }), policy({ min_age: 19, max_age: 34 }), TODAY)
-    expect(r.status).toBe('check')
-    expect(result(r, '연령')).toBe('unknown')
+    expect(r.status).toBe('missing')
+    expect(result(r, '연령')).toBe('missing')
   })
 
-  it('소득을 모르면 소득 조건은 확인 필요 (탈락시키지 않음)', () => {
+  it('소득을 모르면 소득 조건은 미입력 (탈락시키지 않고, 보여 주지도 않는다)', () => {
     const r = judge(profile({ income_code: null }), policy({ cond: ['JA0201'] }), TODAY)
-    expect(r.status).toBe('check')
-    expect(result(r, '소득')).toBe('unknown')
+    expect(r.status).toBe('missing')
+    expect(result(r, '소득')).toBe('missing')
   })
 
   it('소득 구간이 안 맞으면 해당 없음', () => {
@@ -93,9 +94,9 @@ describe('judge', () => {
     expect(r.status).toBe('no')
   })
 
-  it('특성 미응답(null)이면 확인 필요', () => {
+  it('특성 미응답(null)이면 정보 입력 필요(숨김)', () => {
     const r = judge(profile({ personal_codes: null }), policy({ cond: ['JA0102', 'JA0313'] }), TODAY)
-    expect(r.status).toBe('check')
+    expect(r.status).toBe('missing')
   })
 
   it('수집하지 않는 민감정보 조건(장애인 등)은 불일치 대신 확인 필요', () => {
@@ -109,10 +110,10 @@ describe('judge', () => {
     expect(r.status).toBe('no')
   })
 
-  it('다른 지역 정책은 해당 없음, 시군구 미입력이면 확인 필요', () => {
+  it('다른 지역 정책은 해당 없음, 시군구 미입력이면 정보 입력 필요(숨김)', () => {
     expect(judge(profile(), policy({ sido: '부산광역시' }), TODAY).status).toBe('no')
     expect(judge(profile(), policy({ sido: '울산광역시', sigungu: '중구' }), TODAY).status).toBe('no')
-    expect(judge(profile({ sigungu: null }), policy({ sido: '울산광역시', sigungu: '남구' }), TODAY).status).toBe('check')
+    expect(judge(profile({ sigungu: null }), policy({ sido: '울산광역시', sigungu: '남구' }), TODAY).status).toBe('missing')
     expect(judge(profile(), policy({ sido: '울산광역시', sigungu: '남구' }), TODAY).status).toBe('likely')
   })
 
@@ -120,6 +121,23 @@ describe('judge', () => {
     const r = judge(profile(), policy({ cond: [] }), TODAY)
     expect(r.status).toBe('check')
     expect(r.checks.some((c) => c.label === '조건 정보')).toBe(true)
+  })
+})
+
+describe('미입력 정보', () => {
+  it('미입력 때문에 판단이 안 되는 정책은 missing, 해당 없음(fail)이 있으면 그쪽이 우선', () => {
+    expect(judge(profile({ income_code: null }), policy({ cond: ['JA0201'] }), TODAY).status).toBe('missing')
+    expect(judge(profile({ income_code: null }), policy({ cond: ['JA0201'], min_age: 65 }), TODAY).status).toBe('no')
+  })
+
+  it('미입력과 원문 확인이 같이 있으면 미입력이 먼저(입력하면 풀리므로)', () => {
+    const r = judge(profile({ income_code: null }), policy({ cond: ['JA0201'], text_flags: ['target'] }), TODAY)
+    expect(r.status).toBe('missing')
+  })
+
+  it('수집하지 않는 정보(장애·보훈 등)와 원문 단서는 입력으로 풀 수 없으니 계속 확인 필요', () => {
+    expect(judge(profile({ personal_codes: [] }), policy({ cond: ['JA0102', 'JA0328'] }), TODAY).status).toBe('check')
+    expect(judge(profile(), policy({ text_flags: ['income'] }), TODAY).status).toBe('check')
   })
 })
 
@@ -180,6 +198,21 @@ describe('원문 단서(text_flags)', () => {
   it('이미 불일치면 해당 없음 그대로', () => {
     const r = judge(profile(), policy({ min_age: 65, text_flags: ['income', 'target'] }), TODAY)
     expect(r.status).toBe('no')
+  })
+})
+
+describe('청년 기본 정렬', () => {
+  const youthPolicy = policy({ id: 'y', is_youth: true, min_age: 19 })
+  const normalPolicy = policy({ id: 'n', min_age: 19 })
+
+  it('청년 나이대(만 19~39세)면 청년 정책에 가산점', () => {
+    expect(judge(profile(), youthPolicy, TODAY).score).toBeGreaterThan(judge(profile(), normalPolicy, TODAY).score)
+  })
+  it('청년 나이대가 아니거나 생년월일이 없으면 가산점 없음', () => {
+    expect(judge(profile({ birth_date: '1970-01-01' }), policy({ is_youth: true }), TODAY).score)
+      .toBe(judge(profile({ birth_date: '1970-01-01' }), policy({ is_youth: false }), TODAY).score)
+    expect(judge(profile({ birth_date: null }), policy({ is_youth: true }), TODAY).score)
+      .toBe(judge(profile({ birth_date: null }), policy({ is_youth: false }), TODAY).score)
   })
 })
 

@@ -22,6 +22,7 @@ const TEXT_FIELDS: [keyof Policy, string][] = [
 const STATUS_LABEL: Record<Status, { text: string; cls: string }> = {
   likely: { text: '가능성 높음', cls: 'bg-green-100 text-green-800' },
   check: { text: '확인 필요', cls: 'bg-amber-100 text-amber-800' },
+  missing: { text: '정보 입력 필요', cls: 'bg-slate-100 text-slate-700' },
   no: { text: '해당 없음', cls: 'bg-red-100 text-red-800' },
 }
 
@@ -69,7 +70,7 @@ export default function PolicyDetail() {
                 {STATUS_LABEL[verdict.status].text}
               </span>
               <ConditionChips checks={verdict.checks} />
-              <p className="text-xs text-slate-500">✓ 내 정보와 맞음 · ? 입력하지 않았거나 원문에만 있어 확인 필요 · ✗ 맞지 않음</p>
+              <p className="text-xs text-slate-500">✓ 내 정보와 맞음 · – 내가 입력하지 않아 판단 못 함(입력하면 비교돼요) · ? 원문에만 있어 직접 확인 필요 · ✗ 맞지 않음</p>
             </>
           )
         )}

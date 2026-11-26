@@ -6,6 +6,7 @@ import { signInWithGoogle, useSession } from '../lib/auth'
 import { useBookmarks } from '../lib/bookmarks'
 import { CATEGORIES } from '../lib/categories'
 import { countByStatus, evaluate, fetchCandidates, type Result } from '../lib/candidates'
+import { defaultYouthOnly } from '../lib/profileStatus'
 import { supabase } from '../lib/supabase'
 import { useProfile } from '../lib/useProfile'
 
@@ -21,6 +22,7 @@ export default function Benefits() {
   const [tab, setTab] = useState<Tab>('likely')
   const [category, setCategory] = useState('')
   const [showExpired, setShowExpired] = useState(false)
+  const [youthChoice, setYouthChoice] = useState<boolean | null>(null) // null = 기본값을 따른다
   const [shown, setShown] = useState(PAGE_SIZE)
 
   useEffect(() => {
@@ -29,14 +31,33 @@ export default function Benefits() {
     fetchCandidates(supabase, profile).then((c) => setResults(evaluate(profile, c))).catch((e) => setError(String(e.message ?? e)))
   }, [profile])
 
-  const visible = useMemo(() => (results ?? []).filter((r) => showExpired || !r.expired), [results, showExpired])
-  const hiddenExpired = useMemo(() => (results ?? []).filter((r) => r.expired && r.status !== 'no').length, [results])
+  // 기본값은 청년 정책만. 생년월일을 입력했고 청년 나이대(만 19~39세)가 아니면 기본을 끈다.
+  const youthDefault = defaultYouthOnly(profile?.birth_date)
+  const youthOnly = youthChoice ?? youthDefault
+
+  const visible = useMemo(
+    () => (results ?? []).filter((r) => (showExpired || !r.expired) && (!youthOnly || r.policy.is_youth)),
+    [results, showExpired, youthOnly],
+  )
+  const hiddenExpired = useMemo(
+    () => (results ?? []).filter((r) => r.expired && (r.status === 'likely' || r.status === 'check') && (!youthOnly || r.policy.is_youth)).length,
+    [results, youthOnly],
+  )
   const counts = useMemo(() => (results ? countByStatus(visible) : null), [results, visible])
+  // 입력하지 않은 정보 때문에 숨겨진 정책: 어떤 정보를 입력하면 몇 건이 보이는지
+  const missingHints = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const r of visible) {
+      if (r.status !== 'missing') continue
+      for (const label of new Set(r.checks.filter((c) => c.result === 'missing').map((c) => c.label))) m.set(label, (m.get(label) ?? 0) + 1)
+    }
+    return [...m.entries()].sort((a, b) => b[1] - a[1])
+  }, [visible])
   const list = useMemo(
     () => visible.filter((r) => r.status === tab && (!category || r.policy.category === category)),
     [visible, tab, category],
   )
-  useEffect(() => setShown(PAGE_SIZE), [tab, category, showExpired])
+  useEffect(() => setShown(PAGE_SIZE), [tab, category, showExpired, youthOnly])
 
   if (session === undefined || profile === undefined) return <p>불러오는 중…</p>
   if (!session) {
@@ -76,13 +97,24 @@ export default function Benefits() {
           <p className="text-xs text-slate-500">
             {tab === 'likely'
               ? '입력하신 조건과 정책의 구조화된 조건이 모두 맞는 정책이에요. 원문의 세부 기준은 신청 전에 꼭 확인하세요.'
-              : '입력하지 않았거나 원문에만 적힌 조건이 있어 지금은 판단할 수 없는 정책이에요. 카드의 노란 항목을 확인해 보세요.'}
+              : '입력하신 정보로는 판단할 수 없고 원문에만 적힌 조건(소득·재산 기준, 특정 대상 등)이 있는 정책이에요. 카드의 노란 항목을 확인해 보세요.'}
           </p>
+          {counts.missing > 0 && (
+            <p className="rounded border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+              아직 입력하지 않은 정보가 필요한 정책 {counts.missing}건은 숨겨 두었어요 (
+              {missingHints.slice(0, 3).map(([label, n]) => `${label} ${n}건`).join(' · ')}
+              ). <Link className="underline" to="/profile">프로필에 입력</Link>하면 보여 드려요.
+            </p>
+          )}
           <select className="rounded border px-2 py-1 text-sm" value={category} onChange={(e) => setCategory(e.target.value)}>
             <option value="">전체 분야</option>
             {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
           </select>
 
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            <input type="checkbox" checked={youthOnly} onChange={(e) => setYouthChoice(e.target.checked)} />
+            청년 정책만 보기 {youthChoice === null && youthDefault && '(기본)'}
+          </label>
           <label className="flex items-center gap-2 text-sm text-slate-600">
             <input type="checkbox" checked={showExpired} onChange={(e) => setShowExpired(e.target.checked)} />
             마감된 정책도 보기 (신청기한 원문에서 마감일을 읽은 정책 중 {hiddenExpired}건)
@@ -97,7 +129,7 @@ export default function Benefits() {
         </>
       )}
       <p className="text-xs text-slate-500">
-        최종 자격은 공식 공고와 운영기관 심사로 정해져요. 혜택모아는 받을 가능성이 있는 정책을 찾아 드리는 서비스예요.
+        최종 자격은 공식 공고와 운영기관 심사로 정해져요. 유스핏은 받을 가능성이 있는 정책을 찾아 드리는 서비스예요.
       </p>
     </section>
   )

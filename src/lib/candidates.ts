@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { isExpired, judge, sortResults, type Judgement } from './match.ts'
 import type { PolicyLite, Profile } from './types.ts'
 
-const COLUMNS = 'id,title,category,sido,sigungu,apply_end,min_age,max_age,cond,text_flags'
+const COLUMNS = 'id,title,category,sido,sigungu,apply_end,min_age,max_age,cond,text_flags,is_youth'
 const PAGE = 1000
 
 /**
@@ -39,6 +39,7 @@ export function countByStatus(results: Result[]) {
   return {
     likely: results.filter((r) => r.status === 'likely').length,
     check: results.filter((r) => r.status === 'check').length,
+    missing: results.filter((r) => r.status === 'missing').length,
     no: results.filter((r) => r.status === 'no').length,
   }
 }
