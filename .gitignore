@@ -26,4 +26,4 @@ dist-ssr
 # 혜택모아
 .env
 .netlify
-data/samples/_*.json
+data/samples/
