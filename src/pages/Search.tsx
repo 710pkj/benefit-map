@@ -1,12 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { CATEGORIES } from '../lib/categories'
 import { SIDO } from '../lib/gov24'
 import { supabase } from '../lib/supabase'
-
-const CATEGORIES = [
-  '생활안정', '주거·자립', '보육·교육', '고용·창업', '보건·의료', '임신·출산',
-  '보호·돌봄', '문화·환경', '농림축산어업', '행정·안전',
-]
 
 interface Row {
   id: string
