@@ -1,0 +1,136 @@
+import { describe, expect, it } from 'vitest'
+import { ageOn, judge, sortResults } from './match'
+import type { PolicyLite, Profile } from './types'
+
+const TODAY = new Date('2026-11-25T12:00:00+09:00')
+
+const profile = (p: Partial<Profile> = {}): Profile => ({
+  birth_date: '2001-04-15',
+  sido: '울산광역시',
+  sigungu: '남구',
+  gender_code: 'JA0102',
+  income_code: 'JA0202',
+  personal_codes: ['JA0327'],
+  household_codes: ['JA0404', 'JA0412'],
+  interests: ['주거·자립'],
+  ...p,
+})
+
+const policy = (p: Partial<PolicyLite> = {}): PolicyLite => ({
+  id: 'gov24:1',
+  title: '테스트 정책',
+  category: '주거·자립',
+  sido: null,
+  sigungu: null,
+  apply_end: null,
+  min_age: null,
+  max_age: null,
+  cond: ['JA0101', 'JA0102'],
+  ...p,
+})
+
+const result = (r: ReturnType<typeof judge>, label: string) =>
+  r.checks.find((c) => c.label === label)?.result
+
+describe('ageOn', () => {
+  it('생일 전이면 한 살 적다', () => {
+    expect(ageOn('2001-12-01', TODAY)).toBe(24)
+    expect(ageOn('2001-04-15', TODAY)).toBe(25)
+  })
+})
+
+describe('judge', () => {
+  it('모든 조건을 충족하면 가능성 높음', () => {
+    const r = judge(profile(), policy({ min_age: 19, max_age: 34, cond: ['JA0102', 'JA0201', 'JA0202', 'JA0412'] }), TODAY)
+    expect(r.status).toBe('likely')
+    expect(result(r, '연령')).toBe('ok')
+    expect(result(r, '소득')).toBe('ok')
+  })
+
+  it('연령 범위 밖이면 해당 없음', () => {
+    const r = judge(profile(), policy({ min_age: 65 }), TODAY)
+    expect(r.status).toBe('no')
+    expect(result(r, '연령')).toBe('fail')
+  })
+
+  it('생년월일이 없으면 연령은 확인 필요', () => {
+    const r = judge(profile({ birth_date: null }), policy({ min_age: 19, max_age: 34 }), TODAY)
+    expect(r.status).toBe('check')
+    expect(result(r, '연령')).toBe('unknown')
+  })
+
+  it('소득을 모르면 소득 조건은 확인 필요 (탈락시키지 않음)', () => {
+    const r = judge(profile({ income_code: null }), policy({ cond: ['JA0201'] }), TODAY)
+    expect(r.status).toBe('check')
+    expect(result(r, '소득')).toBe('unknown')
+  })
+
+  it('소득 구간이 안 맞으면 해당 없음', () => {
+    const r = judge(profile({ income_code: 'JA0204' }), policy({ cond: ['JA0201', 'JA0202'] }), TODAY)
+    expect(r.status).toBe('no')
+  })
+
+  it('그룹의 모든 코드가 걸려 있으면 제한 없음으로 본다', () => {
+    const r = judge(
+      profile({ income_code: null }),
+      policy({ cond: ['JA0101', 'JA0102', 'JA0201', 'JA0202', 'JA0203', 'JA0204', 'JA0205'] }),
+      TODAY,
+    )
+    expect(r.status).toBe('likely')
+    expect(result(r, '소득')).toBeUndefined()
+  })
+
+  it('해당사항없음 코드가 걸린 그룹은 제한 없음', () => {
+    const r = judge(profile({ household_codes: ['JA0404'] }), policy({ cond: ['JA0102', 'JA0410'] }), TODAY)
+    expect(r.status).toBe('likely')
+    const r2 = judge(profile({ personal_codes: null }), policy({ cond: ['JA0102', 'JA0322', 'JA0327'] }), TODAY)
+    expect(r2.status).toBe('likely')
+  })
+
+  it('특성이 필요한 정책인데 해당 없음([])이라고 답했으면 불일치', () => {
+    const r = judge(profile({ personal_codes: [] }), policy({ cond: ['JA0102', 'JA0313'] }), TODAY)
+    expect(r.status).toBe('no')
+  })
+
+  it('특성 미응답(null)이면 확인 필요', () => {
+    const r = judge(profile({ personal_codes: null }), policy({ cond: ['JA0102', 'JA0313'] }), TODAY)
+    expect(r.status).toBe('check')
+  })
+
+  it('수집하지 않는 민감정보 조건(장애인 등)은 불일치 대신 확인 필요', () => {
+    const r = judge(profile({ personal_codes: [] }), policy({ cond: ['JA0102', 'JA0328'] }), TODAY)
+    expect(r.status).toBe('check')
+    expect(result(r, '개인 특성')).toBe('unknown')
+  })
+
+  it('성별이 한쪽만 걸려 있고 다르면 해당 없음', () => {
+    const r = judge(profile({ gender_code: 'JA0101' }), policy({ cond: ['JA0102'] }), TODAY)
+    expect(r.status).toBe('no')
+  })
+
+  it('다른 지역 정책은 해당 없음, 시군구 미입력이면 확인 필요', () => {
+    expect(judge(profile(), policy({ sido: '부산광역시' }), TODAY).status).toBe('no')
+    expect(judge(profile(), policy({ sido: '울산광역시', sigungu: '중구' }), TODAY).status).toBe('no')
+    expect(judge(profile({ sigungu: null }), policy({ sido: '울산광역시', sigungu: '남구' }), TODAY).status).toBe('check')
+    expect(judge(profile(), policy({ sido: '울산광역시', sigungu: '남구' }), TODAY).status).toBe('likely')
+  })
+
+  it('구조화된 조건이 하나도 없으면 원문 확인이 필요하다', () => {
+    const r = judge(profile(), policy({ cond: [] }), TODAY)
+    expect(r.status).toBe('check')
+    expect(r.checks.some((c) => c.label === '조건 정보')).toBe(true)
+  })
+})
+
+describe('sortResults', () => {
+  it('상태 → 점수 순으로 정렬한다', () => {
+    const p = profile()
+    const items = [
+      policy({ id: 'a', category: '문화·환경' }),
+      policy({ id: 'b', min_age: 65 }),
+      policy({ id: 'c', sido: '울산광역시', sigungu: '남구' }),
+      policy({ id: 'd', cond: ['JA0102', 'JA0328'] }),
+    ].map((pol) => ({ policy: pol, ...judge(p, pol, TODAY) }))
+    expect(sortResults(items).map((x) => x.policy.id)).toEqual(['c', 'a', 'd', 'b'])
+  })
+})

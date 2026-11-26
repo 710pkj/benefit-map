@@ -1,0 +1,12 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+
+# SPA: 모든 경로를 index.html로 (함수 경로 /api/*, /.netlify/* 는 함수가 먼저 처리)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
