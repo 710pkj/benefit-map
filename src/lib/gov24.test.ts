@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildRegionIndex, parseAge, parseApplyEnd, parseCondCodes, parseRegionName, resolveRegion } from './gov24'
+import { buildRegionIndex, parseAge, parseApplyEnd, parseCondCodes, parseRegionName, resolveRegion, textFlags } from './gov24'
 
 describe('parseRegionName', () => {
   it('시도와 시군구를 나눈다', () => {
@@ -55,5 +55,23 @@ describe('parseAge / parseCondCodes', () => {
   })
   it('Y인 JA 코드만 남긴다 (연령 코드 제외)', () => {
     expect(parseCondCodes({ 서비스ID: '1', JA0101: 'Y', JA0102: null, JA0110: '19', JA0201: 'Y' })).toEqual(['JA0101', 'JA0201'])
+  })
+})
+
+describe('textFlags', () => {
+  it('소득·재산 기준을 알아본다', () => {
+    expect(textFlags('기준 중위소득 80% 이하 가구', null)).toEqual(['income'])
+    expect(textFlags(null, '재산 기준 충족')).toEqual(['income'])
+    expect(textFlags('저소득층 청년', '')).toEqual(['income'])
+    expect(textFlags('차상위계층', '')).toEqual(['income'])
+  })
+  it('특정 대상 조건을 알아본다', () => {
+    expect(textFlags('임산부, 영아, 고령자', '')).toEqual(['target'])
+    expect(textFlags('국가유공자 및 유족', '')).toEqual(['target'])
+  })
+  it('둘 다 있으면 둘 다, 없으면 빈 배열', () => {
+    expect(textFlags('저소득 장애인', '')).toEqual(['income', 'target'])
+    expect(textFlags('만 19세 이상 34세 이하 청년', '')).toEqual([])
+    expect(textFlags(null, null)).toEqual([])
   })
 })

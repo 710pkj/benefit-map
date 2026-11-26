@@ -21,6 +21,8 @@ export interface PolicyLite {
   min_age: number | null
   max_age: number | null
   cond: string[]
+  /** 원문에 구조화되지 않은 제한 조건의 단서: 'income' | 'target' */
+  text_flags: string[]
 }
 
 export interface Policy extends PolicyLite {

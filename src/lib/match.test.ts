@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ageOn, judge, sortResults } from './match'
+import { ageOn, isExpired, judge, sortResults } from './match'
 import type { PolicyLite, Profile } from './types'
 
 const TODAY = new Date('2026-11-25T12:00:00+09:00')
@@ -26,6 +26,7 @@ const policy = (p: Partial<PolicyLite> = {}): PolicyLite => ({
   min_age: null,
   max_age: null,
   cond: ['JA0101', 'JA0102'],
+  text_flags: [],
   ...p,
 })
 
@@ -76,8 +77,8 @@ describe('judge', () => {
       policy({ cond: ['JA0101', 'JA0102', 'JA0201', 'JA0202', 'JA0203', 'JA0204', 'JA0205'] }),
       TODAY,
     )
-    expect(r.status).toBe('likely')
-    expect(result(r, '소득')).toBeUndefined()
+    expect(result(r, '소득')).toBeUndefined() // 소득 제한이 없는 것으로 보고 비교 항목에서 뺀다
+    expect(r.status).toBe('check') // 하지만 검증된 조건이 하나도 없으니 가능성 높음으로 단정하지 않는다
   })
 
   it('해당사항없음 코드가 걸린 그룹은 제한 없음', () => {
@@ -122,11 +123,62 @@ describe('judge', () => {
   })
 })
 
+describe('검증된 조건이 없는 정책', () => {
+  it('확인된 조건이 하나도 없으면 가능성 높음이 아니라 확인 필요', () => {
+    const r = judge(profile(), policy({ cond: ['JA0101', 'JA0102'] }), TODAY)
+    expect(r.status).toBe('check')
+    expect(result(r, '조건 정보')).toBe('unknown')
+  })
+
+  it('조건이 하나라도 검증되면 가능성 높음', () => {
+    expect(judge(profile(), policy({ min_age: 19 }), TODAY).status).toBe('likely')
+  })
+})
+
+describe('isExpired', () => {
+  it('마감일이 오늘보다 앞이면 마감, 오늘은 아직', () => {
+    expect(isExpired('2026-11-24', TODAY)).toBe(true)
+    expect(isExpired('2026-11-25', TODAY)).toBe(false)
+    expect(isExpired('2026-12-31', TODAY)).toBe(false)
+    expect(isExpired(null, TODAY)).toBe(false)
+  })
+})
+
+describe('원문 단서(text_flags)', () => {
+  it('원문에 소득 기준이 있는데 구조화된 소득 조건이 없으면 확인 필요', () => {
+    const r = judge(profile(), policy({ text_flags: ['income'] }), TODAY)
+    expect(r.status).toBe('check')
+    expect(result(r, '소득·재산(원문)')).toBe('unknown')
+  })
+
+  it('구조화된 소득 조건을 충족하면 원문 소득 단서는 덮어쓴다', () => {
+    const r = judge(profile(), policy({ cond: ['JA0102', 'JA0201', 'JA0202'], text_flags: ['income'] }), TODAY)
+    expect(r.status).toBe('likely')
+    expect(result(r, '소득·재산(원문)')).toBeUndefined()
+  })
+
+  it('원문에 특정 대상 조건이 있는데 구조화된 특성 조건이 없으면 확인 필요', () => {
+    const r = judge(profile(), policy({ text_flags: ['target'] }), TODAY)
+    expect(r.status).toBe('check')
+    expect(result(r, '대상(원문)')).toBe('unknown')
+  })
+
+  it('특성 조건을 충족하면 원문 대상 단서는 덮어쓴다', () => {
+    const r = judge(profile(), policy({ cond: ['JA0102', 'JA0327', 'JA0313'], text_flags: ['target'] }), TODAY)
+    expect(r.status).toBe('likely')
+  })
+
+  it('이미 불일치면 해당 없음 그대로', () => {
+    const r = judge(profile(), policy({ min_age: 65, text_flags: ['income', 'target'] }), TODAY)
+    expect(r.status).toBe('no')
+  })
+})
+
 describe('sortResults', () => {
   it('상태 → 점수 순으로 정렬한다', () => {
     const p = profile()
     const items = [
-      policy({ id: 'a', category: '문화·환경' }),
+      policy({ id: 'a', category: '문화·환경', min_age: 19 }),
       policy({ id: 'b', min_age: 65 }),
       policy({ id: 'c', sido: '울산광역시', sigungu: '남구' }),
       policy({ id: 'd', cond: ['JA0102', 'JA0328'] }),

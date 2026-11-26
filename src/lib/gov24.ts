@@ -85,6 +85,22 @@ export function parseAge(cond: Gov24Row | undefined): { min_age: number | null; 
   }
 }
 
+const INCOME_RE = /중위소득|소득\s*(인정액|기준|이하|하위|평가)|소득이\s|월\s*소득|연\s*소득|건강보험료|차상위|기초생활|수급(자|권자)|저소득|재산\s*(기준|이하|이)|자산\s*(기준|이하)|금융재산/
+const TARGET_RE = /임산부|장애인|장애|보훈|유공자|한부모|다문화|북한이탈|농업인|어업인|참전|독립유공|중증|희귀|질환|환자|난임|고령|노인|어르신|영유아|영아/
+
+/**
+ * 원문에서 구조화되지 않은 제한 조건의 단서를 찾는다. JA 코드는 조건이 없을 때 전부 Y로 오는 경우가 많아
+ * (실데이터: 소득 코드 전부 Y 7,731건) 코드만 믿으면 '가능성 높음'이 부풀려진다.
+ */
+export function textFlags(target: string | null | undefined, criteria: string | null | undefined): string[] {
+  const t = `${target ?? ''}
+${criteria ?? ''}`
+  const flags: string[] = []
+  if (INCOME_RE.test(t)) flags.push('income')
+  if (TARGET_RE.test(t)) flags.push('target')
+  return flags
+}
+
 export function parseCondCodes(cond: Gov24Row | undefined): string[] {
   if (!cond) return []
   return Object.entries(cond)
@@ -107,6 +123,8 @@ export function toPolicyRow(
   syncedAt: string,
 ) {
   const region = resolveRegion(list, index)
+  const targetText = detail?.['지원대상'] ?? list['지원대상']
+  const criteriaText = detail?.['선정기준'] ?? list['선정기준']
   const period = list['신청기한'] ?? detail?.['신청기한'] ?? null
   return {
     id: `gov24:${list['서비스ID']}`,
@@ -120,8 +138,9 @@ export function toPolicyRow(
     region_scope: region.scope,
     sido: region.sido,
     sigungu: region.sigungu,
-    target_text: detail?.['지원대상'] ?? list['지원대상'],
-    criteria_text: detail?.['선정기준'] ?? list['선정기준'],
+    target_text: targetText,
+    criteria_text: criteriaText,
+    text_flags: textFlags(targetText, criteriaText),
     benefit_text: detail?.['지원내용'] ?? list['지원내용'],
     support_type: list['지원유형'],
     apply_method: detail?.['신청방법'] ?? list['신청방법'],

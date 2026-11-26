@@ -1,7 +1,7 @@
 // 자격 판정 엔진 (순수 함수). 규칙 근거: docs/design.md 5장.
 // 점수는 정렬에만 쓰고, 자격 상태(status)와 섞지 않는다.
-import { GROUPS } from './conditions'
-import type { PolicyLite, Profile } from './types'
+import { GROUPS } from './conditions.ts'
+import type { PolicyLite, Profile } from './types.ts'
 
 export type CheckResult = 'ok' | 'fail' | 'unknown'
 export type Status = 'likely' | 'check' | 'no'
@@ -72,6 +72,14 @@ function checkGroups(p: Profile, pol: PolicyLite): Check[] {
   return checks
 }
 
+/** 마감일이 오늘보다 앞이면 마감. 마감일 당일은 아직 신청할 수 있다. */
+export function isExpired(applyEnd: string | null, today: Date = new Date()): boolean {
+  if (!applyEnd) return false
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const todayStr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`
+  return applyEnd < todayStr
+}
+
 function daysUntil(dateStr: string, today: Date): number {
   const end = new Date(dateStr + 'T23:59:59')
   return Math.floor((end.getTime() - today.getTime()) / 86_400_000)
@@ -81,9 +89,19 @@ export function judge(p: Profile, pol: PolicyLite, today: Date = new Date()): Ju
   const checks = [checkRegion(p, pol), checkAge(p, pol, today), ...checkGroups(p, pol)].filter(
     (c): c is Check => c !== null,
   )
+  // 구조화된 조건이 없는 영역에서 원문에 제한 단서가 있으면 단정하지 않고 확인 필요로 둔다.
+  const verified = (label: string) => checks.some((c) => c.label === label && c.result === 'ok')
+  if (pol.text_flags.includes('income') && !verified('소득')) {
+    checks.push({ label: '소득·재산(원문)', result: 'unknown', detail: '선정기준 원문에 소득·재산 기준이 있어요' })
+  }
+  if (pol.text_flags.includes('target') && !verified('개인 특성') && !verified('가구 특성')) {
+    checks.push({ label: '대상(원문)', result: 'unknown', detail: '원문에 특정 대상 조건이 있어요' })
+  }
+  // 확인할 수 있는 조건이 하나도 없으면(구조화된 조건이 없거나, 전부 '제한 없음'으로 표시된 경우)
+  // 가능성 높음으로 단정하지 않고 원문 확인으로 보낸다.
   const hasStructured = pol.cond.length > 0 || pol.min_age != null || pol.max_age != null
-  if (!hasStructured) {
-    checks.push({ label: '조건 정보', result: 'unknown', detail: '구조화된 조건이 없어 원문 확인 필요' })
+  if (!hasStructured || checks.length === 0) {
+    checks.push({ label: '조건 정보', result: 'unknown', detail: '확인할 수 있는 제한 조건이 없어 원문 확인 필요' })
   }
 
   const status: Status = checks.some((c) => c.result === 'fail')
