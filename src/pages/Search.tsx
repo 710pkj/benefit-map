@@ -4,6 +4,8 @@ import { CATEGORIES } from '../lib/categories'
 import { SIDO } from '../lib/gov24'
 import { supabase } from '../lib/supabase'
 
+const NATIONAL = '__national'
+
 interface Row {
   id: string
   title: string
@@ -37,7 +39,9 @@ export default function Search() {
       if (youthOnly) query = query.eq('is_youth', true)
       if (q.trim()) query = query.ilike('title', `%${q.trim()}%`)
       if (category) query = query.eq('category', category)
-      if (sido) query = query.or(`sido.is.null,sido.eq.${sido}`)
+      // 지역을 고르면 그 지역에서만 지원하는 정책만, '전국 단위 정책'은 따로 본다 (둘을 섞지 않는다)
+      if (sido === NATIONAL) query = query.is('sido', null)
+      else if (sido) query = query.eq('sido', sido)
       const { data, count, error } = await query
       if (!error) {
         setRows(data ?? [])
@@ -63,7 +67,8 @@ export default function Search() {
           {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
         </select>
         <select className="rounded border px-2" value={sido} onChange={(e) => setSido(e.target.value)}>
-          <option value="">전체 지역</option>
+          <option value="">전체 (지역+전국)</option>
+          <option value={NATIONAL}>전국 단위 정책</option>
           {SIDO.map((s) => <option key={s}>{s}</option>)}
         </select>
       </div>

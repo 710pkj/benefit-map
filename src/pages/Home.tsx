@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { signInWithGoogle, useSession } from '../lib/auth'
-import { countByStatus, evaluate, fetchCandidates, type Result } from '../lib/candidates'
+import { countByStatus, evaluate, fetchCandidates, scopeOf, type Result } from '../lib/candidates'
 import { daysUntil } from '../lib/match'
 import { defaultYouthOnly, missingFields } from '../lib/profileStatus'
 import { supabase } from '../lib/supabase'
@@ -30,7 +30,11 @@ export default function Home() {
   const counts = useMemo(() => {
     if (!results) return null
     const youthOnly = defaultYouthOnly(profile?.birth_date)
-    return countByStatus(results.filter((r) => !r.expired && (!youthOnly || r.policy.is_youth)))
+    const base = results.filter((r) => !r.expired && (!youthOnly || r.policy.is_youth))
+    return {
+      region: countByStatus(base.filter((r) => scopeOf(r.policy) === 'region')),
+      national: countByStatus(base.filter((r) => scopeOf(r.policy) === 'national')),
+    }
   }, [results, profile?.birth_date])
 
   if (session === undefined || profile === undefined) return <p>불러오는 중…</p>
@@ -62,8 +66,10 @@ export default function Home() {
         </p>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Stat to="/benefits" label="받을 가능성이 높은 혜택" value={counts?.likely} tone="text-green-700" />
-          <Stat to="/benefits" label="추가 정보가 필요한 혜택" value={counts?.check} tone="text-amber-700" />
+          <Stat to="/benefits" label="받을 가능성이 높은 혜택" value={counts && counts.region.likely + counts.national.likely}
+            sub={counts && `${profile.sido ? `${profile.sido} 지역 ${counts.region.likely}건 · ` : ''}전국 단위 ${counts.national.likely}건`} tone="text-green-700" />
+          <Stat to="/benefits" label="원문 확인이 필요한 혜택" value={counts && counts.region.check + counts.national.check}
+            sub={counts && `${profile.sido ? `${profile.sido} 지역 ${counts.region.check}건 · ` : ''}전국 단위 ${counts.national.check}건`} tone="text-amber-700" />
         </div>
       )}
 
@@ -132,11 +138,12 @@ function YouthHighlights() {
   )
 }
 
-function Stat({ to, label, value, tone }: { to: string; label: string; value: number | undefined; tone: string }) {
+function Stat({ to, label, value, sub, tone }: { to: string; label: string; value: number | null | undefined; sub?: string | null; tone: string }) {
   return (
     <Link to={to} className="rounded border bg-white p-4">
       <p className="text-sm text-slate-500">{label}</p>
       <p className={`text-3xl font-bold ${tone}`}>{value ?? '…'}<span className="ml-1 text-base font-normal">건</span></p>
+      {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
     </Link>
   )
 }

@@ -5,7 +5,7 @@ import ConditionChips from '../components/ConditionChips'
 import { signInWithGoogle, useSession } from '../lib/auth'
 import { useBookmarks } from '../lib/bookmarks'
 import { CATEGORIES } from '../lib/categories'
-import { countByStatus, evaluate, fetchCandidates, type Result } from '../lib/candidates'
+import { countByScope, countByStatus, evaluate, fetchCandidates, scopeOf, type Result, type Scope } from '../lib/candidates'
 import { defaultYouthOnly } from '../lib/profileStatus'
 import { supabase } from '../lib/supabase'
 import { useProfile } from '../lib/useProfile'
@@ -23,6 +23,7 @@ export default function Benefits() {
   const [category, setCategory] = useState('')
   const [showExpired, setShowExpired] = useState(false)
   const [youthChoice, setYouthChoice] = useState<boolean | null>(null) // null = 기본값을 따른다
+  const [scopeChoice, setScopeChoice] = useState<Scope | null>(null)
   const [shown, setShown] = useState(PAGE_SIZE)
 
   useEffect(() => {
@@ -34,6 +35,8 @@ export default function Benefits() {
   // 기본값은 청년 정책만. 생년월일을 입력했고 청년 나이대(만 19~39세)가 아니면 기본을 끈다.
   const youthDefault = defaultYouthOnly(profile?.birth_date)
   const youthOnly = youthChoice ?? youthDefault
+  // 내 지역에서만 지원하는 정책과 전국 단위 정책은 따로 본다. 기본은 내 지역(지역을 입력하지 않았으면 전국).
+  const scope: Scope = scopeChoice ?? (profile?.sido ? 'region' : 'national')
 
   const visible = useMemo(
     () => (results ?? []).filter((r) => (showExpired || !r.expired) && (!youthOnly || r.policy.is_youth)),
@@ -43,21 +46,26 @@ export default function Benefits() {
     () => (results ?? []).filter((r) => r.expired && (r.status === 'likely' || r.status === 'check') && (!youthOnly || r.policy.is_youth)).length,
     [results, youthOnly],
   )
-  const counts = useMemo(() => (results ? countByStatus(visible) : null), [results, visible])
+  const scoped = useMemo(() => visible.filter((r) => scopeOf(r.policy) === scope), [visible, scope])
+  const scopeCounts = useMemo(
+    () => countByScope(visible.filter((r) => r.status === 'likely' || r.status === 'check')),
+    [visible],
+  )
+  const counts = useMemo(() => (results ? countByStatus(scoped) : null), [results, scoped])
   // 입력하지 않은 정보 때문에 숨겨진 정책: 어떤 정보를 입력하면 몇 건이 보이는지
   const missingHints = useMemo(() => {
     const m = new Map<string, number>()
-    for (const r of visible) {
+    for (const r of scoped) {
       if (r.status !== 'missing') continue
       for (const label of new Set(r.checks.filter((c) => c.result === 'missing').map((c) => c.label))) m.set(label, (m.get(label) ?? 0) + 1)
     }
     return [...m.entries()].sort((a, b) => b[1] - a[1])
-  }, [visible])
+  }, [scoped])
   const list = useMemo(
-    () => visible.filter((r) => r.status === tab && (!category || r.policy.category === category)),
-    [visible, tab, category],
+    () => scoped.filter((r) => r.status === tab && (!category || r.policy.category === category)),
+    [scoped, tab, category],
   )
-  useEffect(() => setShown(PAGE_SIZE), [tab, category, showExpired, youthOnly])
+  useEffect(() => setShown(PAGE_SIZE), [tab, category, showExpired, youthOnly, scope])
 
   if (session === undefined || profile === undefined) return <p>불러오는 중…</p>
   if (!session) {
@@ -82,7 +90,7 @@ export default function Benefits() {
       <h1 className="text-xl font-bold">맞춤 혜택</h1>
       {!profile.sido && (
         <p className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">
-          거주 지역을 입력하지 않아 <b>전국 대상 정책만</b> 보여 드려요. <Link className="underline" to="/profile">지역 입력하기</Link>
+          거주 지역을 입력하지 않아 <b>전국 단위 정책만</b> 보여 드려요. <Link className="underline" to="/profile">지역 입력하기</Link>
         </p>
       )}
       {error && <p className="text-red-600">{error}</p>}
@@ -90,6 +98,14 @@ export default function Benefits() {
 
       {counts && (
         <>
+          <div className="flex gap-2">
+            {profile.sido && (
+              <TabButton active={scope === 'region'} onClick={() => setScopeChoice('region')}>
+                {profile.sido} 지역 정책 {scopeCounts.region}
+              </TabButton>
+            )}
+            <TabButton active={scope === 'national'} onClick={() => setScopeChoice('national')}>전국 단위 정책 {scopeCounts.national}</TabButton>
+          </div>
           <div className="flex gap-2">
             <TabButton active={tab === 'likely'} onClick={() => setTab('likely')}>가능성 높음 {counts.likely}</TabButton>
             <TabButton active={tab === 'check'} onClick={() => setTab('check')}>확인 필요 {counts.check}</TabButton>

@@ -43,3 +43,16 @@ export function countByStatus(results: Result[]) {
     no: results.filter((r) => r.status === 'no').length,
   }
 }
+
+export type Scope = 'region' | 'national'
+
+/** 시도가 지정된 정책은 그 지역에서만 지원하는 '지역 정책', 없으면 '전국 단위 정책'. */
+export function scopeOf(policy: PolicyLite): Scope {
+  return policy.sido ? 'region' : 'national'
+}
+
+export function countByScope(items: { policy: PolicyLite }[]): Record<Scope, number> {
+  const out: Record<Scope, number> = { region: 0, national: 0 }
+  for (const i of items) out[scopeOf(i.policy)]++
+  return out
+}
