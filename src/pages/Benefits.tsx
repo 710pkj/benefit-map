@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import BookmarkButton from '../components/BookmarkButton'
+import ConditionChips from '../components/ConditionChips'
 import { signInWithGoogle, useSession } from '../lib/auth'
+import { useBookmarks } from '../lib/bookmarks'
 import { CATEGORIES } from '../lib/categories'
 import { countByStatus, evaluate, fetchCandidates, type Result } from '../lib/candidates'
 import { supabase } from '../lib/supabase'
@@ -12,6 +15,7 @@ const PAGE_SIZE = 30
 export default function Benefits() {
   const session = useSession()
   const profile = useProfile(session)
+  const bookmarks = useBookmarks(session)
   const [results, setResults] = useState<Result[] | null>(null)
   const [error, setError] = useState('')
   const [tab, setTab] = useState<Tab>('likely')
@@ -85,7 +89,7 @@ export default function Benefits() {
           </label>
           <p className="text-sm text-slate-500">{list.length}건</p>
           <ul className="space-y-2">
-            {list.slice(0, shown).map((r) => <Card key={r.policy.id} r={r} />)}
+            {list.slice(0, shown).map((r) => <Card key={r.policy.id} r={r} on={bookmarks.ids.has(r.policy.id)} onToggle={() => bookmarks.toggle(r.policy.id)} />)}
           </ul>
           {shown < list.length && (
             <button className="rounded border px-4 py-2 text-sm" onClick={() => setShown((n) => n + PAGE_SIZE)}>더 보기</button>
@@ -99,26 +103,22 @@ export default function Benefits() {
   )
 }
 
-function Card({ r }: { r: Result }) {
+function Card({ r, on, onToggle }: { r: Result; on: boolean; onToggle: () => void }) {
   const p = r.policy
   const where = p.sido ? `${p.sido}${p.sigungu ? ' ' + p.sigungu : ''}` : '전국'
   return (
     <li className="rounded border bg-white p-3">
-      <Link to={`/policies/${encodeURIComponent(p.id)}`} className="font-semibold text-blue-700">{p.title}</Link>
-      <p className="mt-0.5 text-xs text-slate-500">
-        {p.category} · {where}{p.apply_end && ` · 마감 ${p.apply_end}${r.expired ? ' (지남)' : ''}`}
-      </p>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {r.checks.map((c) => (
-          <span
-            key={c.label}
-            title={c.detail}
-            className={`rounded px-2 py-0.5 text-xs ${c.result === 'ok' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}`}
-          >
-            {c.result === 'ok' ? '✓' : '?'} {c.label}: {c.detail}
-          </span>
-        ))}
-        {r.checks.length === 0 && <span className="text-xs text-slate-500">제한 조건이 구조화되어 있지 않아요</span>}
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <Link to={`/policies/${encodeURIComponent(p.id)}`} className="font-semibold text-blue-700">{p.title}</Link>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {p.category} · {where}{p.apply_end && ` · 마감 ${p.apply_end}${r.expired ? ' (지남)' : ''}`}
+          </p>
+        </div>
+        <BookmarkButton on={on} onClick={onToggle} />
+      </div>
+      <div className="mt-2">
+        <ConditionChips checks={r.checks} />
       </div>
     </li>
   )

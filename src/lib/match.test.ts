@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ageOn, isExpired, judge, sortResults } from './match'
+import { ageOn, daysUntil, isExpired, judge, sortResults } from './match'
 import type { PolicyLite, Profile } from './types'
 
 const TODAY = new Date('2026-11-25T12:00:00+09:00')
@@ -132,6 +132,15 @@ describe('검증된 조건이 없는 정책', () => {
 
   it('조건이 하나라도 검증되면 가능성 높음', () => {
     expect(judge(profile(), policy({ min_age: 19 }), TODAY).status).toBe('likely')
+  })
+})
+
+describe('daysUntil', () => {
+  it('마감일 당일은 0, 내일은 1, 어제는 음수', () => {
+    expect(daysUntil('2026-11-25', TODAY)).toBe(0)
+    expect(daysUntil('2026-11-26', TODAY)).toBe(1)
+    expect(daysUntil('2026-12-09', TODAY)).toBe(14)
+    expect(daysUntil('2026-11-24', TODAY)).toBeLessThan(0)
   })
 })
 

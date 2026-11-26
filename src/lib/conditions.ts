@@ -94,3 +94,27 @@ export function codeLabel(code: string): string {
   for (const g of GROUPS) if (g.codes[code]) return g.codes[code]
   return code
 }
+
+export interface ConditionSummary {
+  label: string
+  restricted: boolean
+  text: string
+}
+
+/**
+ * 정책의 코드 조건을 사람이 읽는 형태로 요약한다. 조건이 없을 때 API가 코드를 전부 Y로 주므로
+ * 그룹의 전부가 걸렸거나 "해당사항없음"이 걸렸으면 제한이 아니라 '지정 없음'으로 보여 준다
+ * (match.ts의 판정 규칙과 같다).
+ */
+export function describeConditions(cond: string[]): ConditionSummary[] {
+  return GROUPS.map((g) => {
+    const flagged = cond.filter((c) => c in g.codes)
+    const unrestricted =
+      !flagged.length || flagged.length === Object.keys(g.codes).length || (!!g.noneCode && flagged.includes(g.noneCode))
+    return {
+      label: g.label,
+      restricted: !unrestricted,
+      text: unrestricted ? '지정 없음' : flagged.map((c) => g.codes[c]).join(', '),
+    }
+  })
+}

@@ -80,7 +80,7 @@ export function isExpired(applyEnd: string | null, today: Date = new Date()): bo
   return applyEnd < todayStr
 }
 
-function daysUntil(dateStr: string, today: Date): number {
+export function daysUntil(dateStr: string, today: Date = new Date()): number {
   const end = new Date(dateStr + 'T23:59:59')
   return Math.floor((end.getTime() - today.getTime()) / 86_400_000)
 }
