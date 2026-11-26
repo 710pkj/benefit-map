@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import BookmarkButton from '../components/BookmarkButton'
 import { signInWithGoogle, useSession } from '../lib/auth'
+import EventCard from '../components/EventCard'
+import { useEventBookmarks } from '../lib/bookmarks'
+import { todayKst, type EventLite } from '../lib/events'
 import { daysUntil, isExpired } from '../lib/match'
 import { supabase } from '../lib/supabase'
 
@@ -32,11 +35,25 @@ export default function Bookmarks() {
   const [rows, setRows] = useState<BookmarkedPolicy[] | null>(null)
   const [error, setError] = useState('')
   const userId = session?.user.id
+  const eventBm = useEventBookmarks(session)
+  const [events, setEvents] = useState<EventLite[]>([])
+  const today = todayKst()
 
   useEffect(() => {
     if (!userId) return
     fetchBookmarkedPolicies().then(setRows).catch((e) => setError(String(e.message ?? e)))
   }, [userId])
+
+  useEffect(() => {
+    if (!userId) return
+    supabase
+      .from('event_bookmarks')
+      .select('events(id,title,summary,place,sido,sigungu,start_date,end_date,host,contact,fee,age_limit,play_time,homepage,source_label,source_url)')
+      .then(({ data }) => {
+        const rows = (data ?? []).map((r) => r.events as unknown as EventLite | null).filter((e): e is EventLite => !!e)
+        setEvents(rows.sort((a, b) => a.end_date.localeCompare(b.end_date)))
+      })
+  }, [userId, eventBm.ids])
 
   async function remove(id: string) {
     if (!userId) return
@@ -60,7 +77,7 @@ export default function Bookmarks() {
       <h1 className="text-xl font-bold">북마크</h1>
       {error && <p className="text-red-600">{error}</p>}
       {!rows && !error && <p>불러오는 중…</p>}
-      {rows?.length === 0 && (
+      {rows?.length === 0 && events.length === 0 && (
         <p className="text-slate-600">저장한 정책이 없어요. <Link className="underline" to="/benefits">맞춤 혜택</Link>이나 <Link className="underline" to="/policies">정책 검색</Link>에서 ☆를 눌러 보세요.</p>
       )}
       <ul className="space-y-2">
@@ -77,6 +94,16 @@ export default function Bookmarks() {
           </li>
         ))}
       </ul>
+      {events.length > 0 && (
+        <>
+          <h2 className="pt-4 font-semibold">저장한 축제·행사</h2>
+          <ul className="space-y-2">
+            {events.map((e) => (
+              <EventCard key={e.id} e={e} today={today} on={eventBm.ids.has(e.id)} onToggle={() => eventBm.toggle(e.id)} />
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   )
 }

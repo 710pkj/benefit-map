@@ -6,6 +6,8 @@ import { daysUntil } from '../lib/match'
 import { defaultYouthOnly, missingFields } from '../lib/profileStatus'
 import { supabase } from '../lib/supabase'
 import { useProfile } from '../lib/useProfile'
+import EventCard from '../components/EventCard'
+import { filterEvents, sortEvents, todayKst, type EventLite } from '../lib/events'
 import { fetchBookmarkedPolicies, type BookmarkedPolicy } from './Bookmarks'
 
 export default function Home() {
@@ -51,6 +53,7 @@ export default function Home() {
           <Link className="rounded border px-4 py-2" to="/policies">로그인 없이 청년 정책 검색</Link>
         </div>
         <YouthHighlights />
+        <FestivalHighlights sido="" />
       </section>
     )
   }
@@ -79,6 +82,8 @@ export default function Home() {
           <Link className="underline" to="/profile">프로필 열기</Link>
         </div>
       )}
+
+      <FestivalHighlights sido={profile?.sido ?? ''} />
 
       <div>
         <h2 className="mb-2 font-semibold">마감이 가까운 북마크 (14일 이내)</h2>
@@ -134,6 +139,27 @@ function YouthHighlights() {
         ))}
       </ul>
       <Link className="mt-2 inline-block text-sm underline" to="/policies">청년 정책 더 보기</Link>
+    </div>
+  )
+}
+
+/** 이번 주 축제 (내 지역이 있으면 그 지역, 없으면 전국). 상설·장기 행사는 뺀다. */
+function FestivalHighlights({ sido }: { sido: string }) {
+  const [rows, setRows] = useState<EventLite[] | null>(null)
+  const today = todayKst()
+  useEffect(() => {
+    supabase
+      .from('events')
+      .select('id,title,summary,place,sido,sigungu,start_date,end_date,host,contact,fee,age_limit,play_time,homepage,source_label,source_url')
+      .eq('is_active', true).gte('end_date', today).order('start_date').limit(1000)
+      .then(({ data }) => setRows(sortEvents(filterEvents((data as EventLite[]) ?? [], today, { sido, period: 'week', includeLong: false }), today).slice(0, 4)))
+  }, [today, sido])
+  if (!rows?.length) return null
+  return (
+    <div className="pt-2">
+      <h2 className="mb-2 font-semibold">이번 주 축제·행사 {sido && <span className="text-sm font-normal text-slate-500">({sido})</span>}</h2>
+      <ul className="space-y-2">{rows.map((e) => <EventCard key={e.id} e={e} today={today} />)}</ul>
+      <Link className="mt-2 inline-block text-sm underline" to="/events">축제·행사 더 보기</Link>
     </div>
   )
 }

@@ -17,6 +17,8 @@ React + TypeScript + Tailwind (Vite) · Supabase (Postgres, Auth, RLS) · Netlif
 | `npm run build` | 타입 검사 + 빌드 |
 | `npm run db:migrate` | `supabase/migrations/*.sql` 적용 |
 | `npm run sync:local` | 정책 전체 동기화를 내 PC에서 1회 실행 (약 30초) |
+| `npm run sync:events` | 축제·행사(한국관광공사 TourAPI) 동기화를 내 PC에서 1회 실행 |
+| `npm run sync:youth` | 울산청년포털 '공모·지원사업' 수집을 내 PC에서 1회 실행 (약 30초) |
 | `npm run probe` | API 응답 샘플을 `data/samples/`에 저장 |
 
 로컬 스크립트는 키를 `%LOCALAPPDATA%\benefit-map\`의 `gov24.env`, `supabase.env`, `supabase-db-password.txt`에서 읽는다. 키는 저장소에 넣지 않는다.

@@ -72,7 +72,7 @@ export async function runSync(env: SyncEnv, log: (m: string) => void = console.l
       upserted += Math.min(UPSERT_BATCH, rows.length - i)
     }
 
-    const { data: deactivated, error: deErr } = await db.rpc('deactivate_unseen', { run_started: startedAt })
+    const { data: deactivated, error: deErr } = await db.rpc('deactivate_unseen', { run_started: startedAt, id_prefix: 'gov24:' })
     if (deErr) throw deErr
 
     const summary = { fetched: list.length, upserted, deactivated: deactivated as number }

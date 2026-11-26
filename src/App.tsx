@@ -1,6 +1,7 @@
 import { BrowserRouter, NavLink, Route, Routes } from 'react-router-dom'
 import Benefits from './pages/Benefits'
 import Bookmarks from './pages/Bookmarks'
+import Events from './pages/Events'
 import Home from './pages/Home'
 import PolicyDetail from './pages/PolicyDetail'
 import Profile from './pages/Profile'
@@ -10,6 +11,7 @@ const NAV = [
   ['/', '홈'],
   ['/benefits', '맞춤 혜택'],
   ['/policies', '정책 검색'],
+  ['/events', '축제·행사'],
   ['/bookmarks', '북마크'],
   ['/profile', '내 프로필'],
 ] as const
@@ -38,6 +40,7 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/benefits" element={<Benefits />} />
             <Route path="/policies" element={<Search />} />
+            <Route path="/events" element={<Events />} />
             <Route path="/policies/:id" element={<PolicyDetail />} />
             <Route path="/bookmarks" element={<Bookmarks />} />
             <Route path="/profile" element={<Profile />} />
