@@ -78,7 +78,7 @@ export default function Search() {
             <Link to={`/policies/${encodeURIComponent(r.id)}`} className="font-semibold text-blue-700">{r.title}</Link>
             <p className="text-sm text-slate-600">{r.summary}</p>
             <p className="mt-1 text-xs text-slate-500">
-              {r.category} · {r.org_name} · {r.sido ? `${r.sido} ${r.sigungu ?? ''}` : '전국'}
+              {[r.category, ...(r.org_name && r.org_name !== [r.sido, r.sigungu].filter(Boolean).join(' ') ? [r.org_name] : []), r.sido ? [r.sido, r.sigungu].filter(Boolean).join(' ') : '전국'].join(' · ')}
             </p>
           </li>
         ))}

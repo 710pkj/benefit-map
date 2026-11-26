@@ -124,6 +124,15 @@ describe('judge', () => {
   })
 })
 
+describe('충족 항목 표시', () => {
+  it('맞은 조건은 정책의 대상 전체가 아니라 내가 해당하는 항목만 보여 준다', () => {
+    const r = judge(profile({ personal_codes: ['JA0327'] }), policy({ cond: ['JA0102', 'JA0313', 'JA0327', 'JA0328', 'JA0329'] }), TODAY)
+    const detail = r.checks.find((c) => c.label === '개인 특성')?.detail ?? ''
+    expect(detail).toContain('구직자·실업자')
+    expect(detail).not.toContain('농업인')
+  })
+})
+
 describe('미입력 정보', () => {
   it('미입력 때문에 판단이 안 되는 정책은 missing, 해당 없음(fail)이 있으면 그쪽이 우선', () => {
     expect(judge(profile({ income_code: null }), policy({ cond: ['JA0201'] }), TODAY).status).toBe('missing')

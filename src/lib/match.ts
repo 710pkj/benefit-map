@@ -63,8 +63,9 @@ function checkGroups(p: Profile, pol: PolicyLite): Check[] {
       continue
     }
     const mine = Array.isArray(raw) ? raw : [raw]
-    if (mine.some((c) => flagged.includes(c))) {
-      checks.push({ label: g.label, result: 'ok', detail: `${target} 대상` })
+    const matched = mine.filter((c) => flagged.includes(c))
+    if (matched.length) {
+      checks.push({ label: g.label, result: 'ok', detail: `${matched.map((c) => g.codes[c]).join(', ')} 해당` })
     } else if (g.notCollected?.some((c) => flagged.includes(c))) {
       checks.push({ label: g.label, result: 'unknown', detail: `${target} 대상 · 직접 확인 필요` })
     } else {
