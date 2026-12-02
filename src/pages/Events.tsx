@@ -6,6 +6,7 @@ import { filterEvents, sortEvents, todayKst, type EventLite, type Period } from 
 import { SIDO } from '../lib/gov24'
 import { supabase } from '../lib/supabase'
 import { useProfile } from '../lib/useProfile'
+import { usePersistentState } from '../lib/persist'
 
 const COLS = 'id,title,summary,place,sido,sigungu,start_date,end_date,host,contact,fee,age_limit,play_time,homepage,source_label,source_url'
 const PERIODS: [Period, string][] = [['all', '전체'], ['week', '이번 주'], ['month', '이번 달']]
@@ -16,9 +17,9 @@ export default function Events() {
   const bookmarks = useEventBookmarks(session)
   const [all, setAll] = useState<EventLite[] | null>(null)
   const [error, setError] = useState('')
-  const [sido, setSido] = useState<string | null>(null) // null = 내 지역을 기본으로
-  const [period, setPeriod] = useState<Period>('all')
-  const [includeLong, setIncludeLong] = useState(false)
+  const [sido, setSido] = usePersistentState<string | null>('events.sido', null) // null = 내 지역을 기본으로
+  const [period, setPeriod] = usePersistentState<Period>('events.period', 'all')
+  const [includeLong, setIncludeLong] = usePersistentState('events.includeLong', false)
   const today = todayKst()
 
   useEffect(() => {

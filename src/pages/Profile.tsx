@@ -5,6 +5,7 @@ import { CATEGORIES } from '../lib/categories'
 import { GROUPS, selectableCodes, type CodeGroup } from '../lib/conditions'
 import { SIDO } from '../lib/gov24'
 import { incomeCode, MEDIAN_INCOME_YEAR } from '../lib/income'
+import { clearStored, readStored, writeStored } from '../lib/persist'
 import { supabase } from '../lib/supabase'
 import type { Profile as ProfileData } from '../lib/types'
 
@@ -40,16 +41,50 @@ function ProfileForm({ session }: { session: Session }) {
   const [householdSize, setHouseholdSize] = useState('')
   const [incomeManwon, setIncomeManwon] = useState('')
   const [msg, setMsg] = useState('')
-  const set = (patch: Partial<ProfileData>) => setP((prev) => ({ ...prev, ...patch }))
+  const set = (patch: Partial<ProfileData>) => { setMsg(''); setP((prev) => ({ ...prev, ...patch })) }
+
+  // 저장 전 입력은 이 브라우저에 임시 보관했다가 다시 들어오면 되살린다 (소득 금액은 보관하지 않음)
+  const draftKey = `profile.draft.${session.user.id}`
+  const [saved, setSaved] = useState<ProfileData | null>(null) // DB에 저장된 값 (불러오기 전 null)
+  const [restored, setRestored] = useState(false)
+  const pick = (x: ProfileData): ProfileData => ({
+    birth_date: x.birth_date, sido: x.sido, sigungu: x.sigungu, gender_code: x.gender_code, income_code: x.income_code,
+    personal_codes: x.personal_codes, household_codes: x.household_codes, interests: x.interests,
+  })
+  const dirty = saved !== null && JSON.stringify(pick(p)) !== JSON.stringify(pick(saved))
 
   useEffect(() => {
     supabase.from('profiles').select('*').eq('user_id', session.user.id).maybeSingle().then(({ data }) => {
-      if (!data) return
-      const { privacy_agreed_at, ...rest } = data
-      setP({ ...EMPTY, ...rest })
-      setAgreedAt(privacy_agreed_at)
+      const fromDb: ProfileData = data ? pick({ ...EMPTY, ...data }) : EMPTY
+      if (data) setAgreedAt(data.privacy_agreed_at)
+      setSaved(fromDb)
+      const draft = readStored<{ p: ProfileData; householdSize: string } | null>(draftKey, null)
+      if (draft && JSON.stringify(pick(draft.p)) !== JSON.stringify(fromDb)) {
+        setP(pick(draft.p))
+        setHouseholdSize(draft.householdSize ?? '')
+        setRestored(true)
+      } else {
+        setP(fromDb)
+        clearStored(draftKey)
+      }
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session.user.id])
+
+  useEffect(() => {
+    if (saved === null) return // 불러오기 전에는 보관하지 않는다
+    if (dirty) writeStored(draftKey, { p: pick(p), householdSize })
+    else clearStored(draftKey)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p, householdSize, saved, dirty, draftKey])
+
+  // 저장하지 않은 변경이 있으면 창을 닫거나 새로고침할 때 확인
+  useEffect(() => {
+    if (!dirty && incomeManwon === '') return
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty, incomeManwon])
 
   useEffect(() => {
     if (!p.sido) return setSigungus([])
@@ -76,7 +111,11 @@ function ProfileForm({ session }: { session: Session }) {
     const { error } = await supabase.from('profiles').upsert(row)
     if (error) return setMsg(`저장 실패: ${error.message}`)
     setAgreedAt(row.privacy_agreed_at)
-    setP((prev) => ({ ...prev, income_code: row.income_code }))
+    const next = pick({ ...p, income_code: row.income_code })
+    setP(next)
+    setSaved(next)
+    clearStored(draftKey)
+    setRestored(false)
     setIncomeManwon('')
     setMsg('저장했어요.')
   }
@@ -97,6 +136,12 @@ function ProfileForm({ session }: { session: Session }) {
         <button className="text-sm text-slate-500 underline" onClick={() => signOut()}>로그아웃</button>
       </div>
       <p className="text-sm text-slate-500">입력하지 않은 항목은 탈락시키지 않고 '확인 필요'로 분류해요.</p>
+      {restored && dirty && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-accent-400/50 bg-accent-100/60 p-3 text-sm">
+          <p>저장하지 않은 입력을 되살렸어요. <b>저장</b>을 눌러야 맞춤 혜택에 반영돼요.</p>
+          <button className="link" onClick={() => { if (saved) setP(saved); setHouseholdSize(''); setRestored(false) }}>저장된 값으로 되돌리기</button>
+        </div>
+      )}
 
       <Card title="1. 기본 정보">
         <Field label="생년월일">
@@ -175,7 +220,7 @@ function ProfileForm({ session }: { session: Session }) {
 
       <div className="flex items-center gap-3">
         <button className="btn-primary" onClick={save}>저장</button>
-        <span className="text-sm text-slate-600">{msg}</span>
+        <span className="text-sm text-slate-600">{msg || (dirty ? '저장하지 않은 변경이 있어요' : '')}</span>
       </div>
 
       <div className="border-t pt-4">

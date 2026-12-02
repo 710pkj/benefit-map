@@ -9,6 +9,7 @@ import { countByScope, countByStatus, evaluate, fetchCandidates, scopeOf, type R
 import { defaultYouthOnly } from '../lib/profileStatus'
 import { supabase } from '../lib/supabase'
 import { useProfile } from '../lib/useProfile'
+import { usePersistentState } from '../lib/persist'
 
 type Tab = 'likely' | 'check'
 const PAGE_SIZE = 30
@@ -19,11 +20,11 @@ export default function Benefits() {
   const bookmarks = useBookmarks(session)
   const [results, setResults] = useState<Result[] | null>(null)
   const [error, setError] = useState('')
-  const [tab, setTab] = useState<Tab>('likely')
-  const [category, setCategory] = useState('')
-  const [showExpired, setShowExpired] = useState(false)
-  const [youthChoice, setYouthChoice] = useState<boolean | null>(null) // null = 기본값을 따른다
-  const [scopeChoice, setScopeChoice] = useState<Scope | null>(null)
+  const [tab, setTab] = usePersistentState<Tab>('benefits.tab', 'likely')
+  const [category, setCategory] = usePersistentState('benefits.category', '')
+  const [showExpired, setShowExpired] = usePersistentState('benefits.showExpired', false)
+  const [youthChoice, setYouthChoice] = usePersistentState<boolean | null>('benefits.youthChoice', null) // null = 기본값을 따른다
+  const [scopeChoice, setScopeChoice] = usePersistentState<Scope | null>('benefits.scopeChoice', null)
   const [shown, setShown] = useState(PAGE_SIZE)
 
   useEffect(() => {

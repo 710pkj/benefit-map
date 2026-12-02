@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { CATEGORIES } from '../lib/categories'
 import { SIDO } from '../lib/gov24'
 import { pageList, totalPages } from '../lib/pagination'
+import { usePersistentState } from '../lib/persist'
 import { supabase } from '../lib/supabase'
 
 const NATIONAL = '__national'
@@ -20,10 +21,10 @@ interface Row {
 }
 
 export default function Search() {
-  const [q, setQ] = useState('')
-  const [category, setCategory] = useState('')
-  const [sido, setSido] = useState('')
-  const [youthOnly, setYouthOnly] = useState(true) // 기본값은 청년 정책
+  const [q, setQ] = usePersistentState('search.q', '')
+  const [category, setCategory] = usePersistentState('search.category', '')
+  const [sido, setSido] = usePersistentState('search.sido', '')
+  const [youthOnly, setYouthOnly] = usePersistentState('search.youthOnly', true) // 기본값은 청년 정책
   const [rows, setRows] = useState<Row[]>([])
   const [count, setCount] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
