@@ -1,6 +1,9 @@
 [build]
   command = "npm run build"
   publish = "dist"
+  # 앱에 영향 없는 변경(문서·스크립트·GitHub Actions)만 있으면 배포를 건너뛴다 (무료 크레딧 절약)
+  # 종료 코드 0 = 건너뜀, 1 = 빌드
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- src public index.html netlify netlify.toml package.json package-lock.json vite.config.ts tsconfig.json tsconfig.app.json tsconfig.node.json"
 
 [functions]
   directory = "netlify/functions"

@@ -12,7 +12,7 @@ export interface SyncEnv {
 
 const BASE = 'https://api.odcloud.kr/api/gov24/v3'
 const PER_PAGE = 1000
-const UPSERT_BATCH = 300
+const UPSERT_BATCH = 100 // Supabase 쿼리 시간 제한(약 8초) 안에 들도록 작게
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -67,9 +67,17 @@ export async function runSync(env: SyncEnv, log: (m: string) => void = console.l
 
     let upserted = 0
     for (let i = 0; i < rows.length; i += UPSERT_BATCH) {
-      const { error } = await db.from('policies').upsert(rows.slice(i, i + UPSERT_BATCH), { onConflict: 'id' })
-      if (error) throw new Error(`upsert ${i}: ${error.message}`)
-      upserted += Math.min(UPSERT_BATCH, rows.length - i)
+      const batch = rows.slice(i, i + UPSERT_BATCH)
+      let lastError = ''
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const { error } = await db.from('policies').upsert(batch, { onConflict: 'id' })
+        if (!error) { lastError = ''; break }
+        lastError = error.message
+        log(`upsert ${i} 실패 (시도 ${attempt}): ${error.message}`)
+        await sleep(2000 * attempt)
+      }
+      if (lastError) throw new Error(`upsert ${i}: ${lastError}`)
+      upserted += batch.length
     }
 
     const { data: deactivated, error: deErr } = await db.rpc('deactivate_unseen', { run_started: startedAt, id_prefix: 'gov24:' })

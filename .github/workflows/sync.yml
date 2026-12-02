@@ -1,0 +1,32 @@
+name: 매일 데이터 동기화
+
+on:
+  schedule:
+    - cron: '0 18 * * *' # 매일 03:00 KST (UTC 18:00)
+  workflow_dispatch: {} # Actions 화면에서 수동 실행
+
+permissions:
+  contents: read
+
+concurrency:
+  group: data-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: 정책·축제·청년포털 동기화
+        run: node scripts/sync-all-ci.ts
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          GOV24_API_KEY: ${{ secrets.GOV24_API_KEY }}
+          TOURAPI_KEY: ${{ secrets.TOURAPI_KEY }}
