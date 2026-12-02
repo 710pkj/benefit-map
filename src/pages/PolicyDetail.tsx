@@ -53,7 +53,7 @@ export default function PolicyDetail() {
         {isExpired(p.apply_end) && <p className="mt-1 text-sm text-red-600">신청기한 원문의 마감일({p.apply_end})이 지났어요. 다음 모집이 있는지 원문을 확인하세요.</p>}
       </header>
 
-      <section className="space-y-2 rounded border bg-white p-3">
+      <section className="space-y-2 card p-4">
         <h2 className="font-semibold">내 조건과 비교</h2>
         {session === undefined || profile === undefined ? (
           <p className="text-sm text-slate-500">불러오는 중…</p>
@@ -76,7 +76,7 @@ export default function PolicyDetail() {
         )}
       </section>
 
-      <section className="rounded border bg-white p-3 text-sm">
+      <section className="card p-4 text-sm">
         <h2 className="mb-1 font-semibold">정책의 구조화된 조건</h2>
         <p>
           <span className="inline-block w-20 text-slate-500">연령</span>
@@ -101,8 +101,8 @@ export default function PolicyDetail() {
       )}
 
       <div className="flex gap-3">
-        {p.apply_url && <a className="rounded bg-blue-600 px-4 py-2 text-white" href={p.apply_url} target="_blank" rel="noreferrer">온라인 신청</a>}
-        {p.detail_url && <a className="rounded border px-4 py-2" href={p.detail_url} target="_blank" rel="noreferrer">정부 원문 보기</a>}
+        {p.apply_url && <a className="btn-primary" href={p.apply_url} target="_blank" rel="noreferrer">온라인 신청</a>}
+        {p.detail_url && <a className="btn-ghost" href={p.detail_url} target="_blank" rel="noreferrer">정부 원문 보기</a>}
       </div>
       <p className="text-xs text-slate-500">최종 자격은 공식 공고와 운영기관 심사로 정해집니다.</p>
     </article>

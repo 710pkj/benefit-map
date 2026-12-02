@@ -54,19 +54,19 @@ export default function Search() {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-bold">정책 검색</h1>
+      <h1 className="page-title">정책 검색</h1>
       <div className="flex flex-wrap gap-2">
         <input
-          className="min-w-48 flex-1 rounded border px-3 py-2"
+          className="min-w-48 flex-1 field"
           placeholder="정책 이름으로 검색"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <select className="rounded border px-2" value={category} onChange={(e) => setCategory(e.target.value)}>
+        <select className="field" value={category} onChange={(e) => setCategory(e.target.value)}>
           <option value="">전체 분야</option>
           {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
         </select>
-        <select className="rounded border px-2" value={sido} onChange={(e) => setSido(e.target.value)}>
+        <select className="field" value={sido} onChange={(e) => setSido(e.target.value)}>
           <option value="">전체 (지역+전국)</option>
           <option value={NATIONAL}>전국 단위 정책</option>
           {SIDO.map((s) => <option key={s}>{s}</option>)}
@@ -79,8 +79,8 @@ export default function Search() {
       <p className="text-sm text-slate-500">{loading ? '불러오는 중…' : count != null ? `${count.toLocaleString()}건 (상위 30건 표시)` : ''}</p>
       <ul className="space-y-2">
         {rows.map((r) => (
-          <li key={r.id} className="rounded border bg-white p-3">
-            <Link to={`/policies/${encodeURIComponent(r.id)}`} className="font-semibold text-blue-700">{r.title}</Link>
+          <li key={r.id} className="card card-hover p-4">
+            <Link to={`/policies/${encodeURIComponent(r.id)}`} className="font-semibold text-ink hover:text-brand-700">{r.title}</Link>
             <p className="text-sm text-slate-600">{r.summary}</p>
             <p className="mt-1 text-xs text-slate-500">
               {[r.category, ...(r.org_name && r.org_name !== [r.sido, r.sigungu].filter(Boolean).join(' ') ? [r.org_name] : []), r.sido ? [r.sido, r.sigungu].filter(Boolean).join(' ') : '전국'].join(' · ')}

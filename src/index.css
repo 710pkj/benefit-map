@@ -1,1 +1,69 @@
 @import "tailwindcss";
+
+/* 유스핏 디자인 토큰: 발표 자료와 같은 네이비 · 청록 · 주황 */
+@theme {
+  --font-sans: "Pretendard Variable", Pretendard, "Noto Sans KR", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-ink: #14213d;
+  --color-brand-50: #eef7f6;
+  --color-brand-100: #d5ecea;
+  --color-brand-200: #acd8d4;
+  --color-brand-500: #229089;
+  --color-brand-600: #1b7a74;
+  --color-brand-700: #176b6b;
+  --color-brand-800: #12504f;
+  --color-accent-100: #fdeed6;
+  --color-accent-400: #f2a541;
+  --color-accent-600: #c97a12;
+  --color-canvas: #f7f6f2;
+}
+
+@layer base {
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  input,
+  select,
+  textarea {
+    border-radius: 0.6rem;
+  }
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--color-brand-500);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(20,33,61,0.04)];
+  }
+  .card-hover {
+    @apply transition duration-200 hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-[0_10px_24px_-12px_rgba(20,33,61,0.25)];
+  }
+  .page-title {
+    @apply text-2xl font-extrabold tracking-tight text-ink sm:text-3xl;
+  }
+  .section-title {
+    @apply text-lg font-bold tracking-tight text-ink;
+  }
+  .eyebrow {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-brand-700 active:scale-[.98];
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-2.5 font-semibold text-ink transition hover:border-brand-500 hover:text-brand-700;
+  }
+  .link {
+    @apply font-semibold text-brand-700 hover:text-brand-800 hover:underline;
+  }
+  .field {
+    @apply rounded-xl border border-slate-300 bg-white px-3 py-2;
+  }
+}

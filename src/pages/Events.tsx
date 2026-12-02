@@ -38,9 +38,9 @@ export default function Events() {
 
   return (
     <section className="space-y-4">
-      <h1 className="text-xl font-bold">축제·행사</h1>
+      <h1 className="page-title">축제·행사</h1>
       <div className="flex flex-wrap gap-2">
-        <select className="rounded border px-2 py-1" value={region} onChange={(e) => setSido(e.target.value)}>
+        <select className="field py-1.5" value={region} onChange={(e) => setSido(e.target.value)}>
           <option value="">전국 전체</option>
           {SIDO.map((s) => <option key={s}>{s}</option>)}
         </select>
@@ -48,7 +48,7 @@ export default function Events() {
           <button
             key={p}
             onClick={() => setPeriod(p)}
-            className={`rounded-full px-4 py-1 text-sm ${period === p ? 'bg-blue-600 text-white' : 'border bg-white'}`}
+            className={`rounded-full px-4 py-1 text-sm ${period === p ? 'bg-ink text-white' : 'border border-slate-300 bg-white hover:border-brand-500'}`}
           >
             {label}
           </button>

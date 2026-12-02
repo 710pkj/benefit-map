@@ -12,7 +12,7 @@ export function periodText(e: Pick<EventLite, 'start_date' | 'end_date'>, today:
 export default function EventCard({ e, today, on, onToggle }: { e: EventLite; today: string; on?: boolean; onToggle?: () => void }) {
   const where = [e.sido, e.sigungu].filter(Boolean).join(' ')
   return (
-    <li className="rounded border bg-white p-3">
+    <li className="card card-hover p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-semibold">{e.title}</p>
@@ -28,9 +28,9 @@ export default function EventCard({ e, today, on, onToggle }: { e: EventLite; to
       </p>
       <p className="mt-2 text-sm">
         {e.homepage ? (
-          <a className="text-blue-700 underline" href={e.homepage} target="_blank" rel="noreferrer">공식 홈페이지</a>
+          <a className="link" href={e.homepage} target="_blank" rel="noreferrer">공식 홈페이지</a>
         ) : (
-          <a className="text-blue-700 underline" href={e.source_url ?? '#'} target="_blank" rel="noreferrer">검색해서 알아보기</a>
+          <a className="link" href={e.source_url ?? '#'} target="_blank" rel="noreferrer">검색해서 알아보기</a>
         )}
         <span className="ml-2 text-xs text-slate-400">출처: {e.source_label}</span>
       </p>

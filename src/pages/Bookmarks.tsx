@@ -66,15 +66,15 @@ export default function Bookmarks() {
   if (!session) {
     return (
       <section className="space-y-4">
-        <h1 className="text-xl font-bold">북마크</h1>
+        <h1 className="page-title">북마크</h1>
         <p className="text-slate-600">로그인하면 관심 있는 정책을 저장하고 마감일을 모아 볼 수 있어요.</p>
-        <button className="rounded bg-blue-600 px-4 py-2 text-white" onClick={() => signInWithGoogle('/bookmarks')}>Google로 로그인</button>
+        <button className="btn-primary" onClick={() => signInWithGoogle('/bookmarks')}>Google로 로그인</button>
       </section>
     )
   }
   return (
     <section className="space-y-3">
-      <h1 className="text-xl font-bold">북마크</h1>
+      <h1 className="page-title">북마크</h1>
       {error && <p className="text-red-600">{error}</p>}
       {!rows && !error && <p>불러오는 중…</p>}
       {rows?.length === 0 && events.length === 0 && (
@@ -82,9 +82,9 @@ export default function Bookmarks() {
       )}
       <ul className="space-y-2">
         {rows?.map((p) => (
-          <li key={p.id} className="flex items-start justify-between gap-3 rounded border bg-white p-3">
+          <li key={p.id} className="card card-hover flex items-start justify-between gap-3 p-4">
             <div>
-              <Link to={`/policies/${encodeURIComponent(p.id)}`} className="font-semibold text-blue-700">{p.title}</Link>
+              <Link to={`/policies/${encodeURIComponent(p.id)}`} className="font-semibold text-ink hover:text-brand-700">{p.title}</Link>
               <p className="text-xs text-slate-500">
                 {p.category} · {p.sido ? `${p.sido}${p.sigungu ? ' ' + p.sigungu : ''}` : '전국'}
               </p>
